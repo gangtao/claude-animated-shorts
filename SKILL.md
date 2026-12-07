@@ -1,6 +1,6 @@
 ---
 name: cartoon-3d-short
-description: Make a ~55-70 s vertical cartoon story short in the "2D characters in a colourful 3D world" style (flat bean-head cartoon cards with ink outlines, painted 3D town/world with black ink lines, saturated sky, depth-of-field backgrounds, gliding cameras, voice narration, synthesized SFX + march-style music), rendered with three.js inside Remotion. Proven on "The Bridge That Fell for a Song" (2026-10-31). Use when the user asks for another video "like the bridge video", "like the soldiers/bridge short", "in that cartoon 3D style", a history/science story short with cartoon characters in 3D, or says "use the cartoon short skill".
+description: Make a ~55-70 s vertical cartoon story short in the "2D characters in a colourful 3D world" style (flat bean-head cartoon cards with ink outlines, painted 3D town/world with black ink lines, saturated sky, depth-of-field backgrounds, gliding cameras, voice narration, synthesized SFX + march-style music), rendered with three.js inside Remotion. Proven on "The Bridge That Fell for a Song" (2026-10-31) and on a Chinese-language Battle of Guandu short (2026-12-06). Use when the user asks for another video "like the bridge video", "like the soldiers/bridge short", "in that cartoon 3D style", a history/science story short with cartoon characters in 3D, or says "use the cartoon short skill".
 ---
 
 # Cartoon 3D story short (three.js + Remotion)
@@ -10,23 +10,26 @@ Proven example: **The Bridge That Fell for a Song**. It is an original 67 s shor
 - Script, voice and sound: `~/bridge-short/`.
 - Style research: `references/`.
 
+Second example: **the Battle of Guandu** (`templates/guandu/`, composition `GuanduShort`). It is a 67 s Chinese short, made from the bridge template in one pass, with no Kenney models and no recorded voice. Read its README before starting a story that is not set in a town.
+
 The style reference is a channel studied privately (`references/`: STYLE_BIBLE.md, reports/*.md, frames/).
 - Those videos are private study material. Never upload, publish or send them.
 - Never copy their scripts, characters or shots. Story, characters and voice are always OUR OWN.
 - Never say the channel's name in a voice-over or description.
 
-User rules that apply:
-- No captions or labels in the video.
-- English only.
+Defaults. The user's own standing rules win over every line here, so check them first (language, captions, resolution, what may be said in a video):
+- No captions or labels in the video. Without captions the voice carries the whole story, so a short with no voice yet is not finished: say so when you deliver it.
+- English by default. Another language is fine when the user works in it. For Chinese, plan ~5.2 characters per second and write short spoken sentences.
 - Voice: one steady tone.
 - Jokes are researched real facts.
 - Standard mix: music +3 dB, SFX -6 dB, voice unchanged.
-- Final export 2K vertical: 1440x2560, `--scale 1.3333`.
+- Final export 2K vertical: 1440x2560, `--scale 1.3333`. On a machine without a GPU deliver 1080x1920 (see "Rendering without a GPU").
 - Opus max verifies every check.
 - Save after every step.
 - "Just do it" once the script is approved.
 
 ## Pipeline
+0. **Project.** If there is no Remotion project yet, make one from `templates/project/` (see "Project setup"). Render one still of `BridgeShort` before writing anything new: if the bridge does not come out right, nothing built on it will.
 1. **Topic and facts.** Pick one surprising true story with a physical cause and effect (it should be visual), plus a simple everyday analogy that explains it.
    - Write the facts with their source at the top of `SCRIPT.md`.
 2. **Script** (~3.7 words/s, 55-70 s). Beat formula from the bridge short:
@@ -42,6 +45,7 @@ User rules that apply:
 3. **Voice.** Record or generate `voice.wav`, then make its word timings `words.json` (any speech-to-text with word times).
    - Put them in the project folder, e.g. `~/bridge-short/voice/`.
    - Hand-fix the word timings. Everything is timed to words.json.
+   - **No voice yet** (no TTS on this machine, or the user will record later): do not stop. Keep the script as a `SCRIPT` array in story.ts and time every line with a speaking-rate model, as `templates/guandu/story.ts` does: `LINE[i]` = start of line i+1, `LT(n, k)` = seconds at fraction k of line n, `LF(n, k)` = the same in frames. Every shot boundary, story event and sound cue is written with `LT`/`LF`, never as a bare number. When the voice arrives, put the measured line starts into `VOICE_STARTS` and re-run the sound and the render: nothing else changes.
 4. **Shot plan** in `story.ts`: copy `templates/bridge/` (the final bridge source, same as `src/videos/bridge/` of your Remotion project) to `src/videos/<name>/`, register a new composition next to `BridgeShort` in `src/Root.tsx`, and rename it.
    - `SHOTS`: id, a/b frames, light day/golden, crowd mode, `tau` story time.
    - `XFADE`: crossfades at place/time changes.
@@ -51,6 +55,7 @@ User rules that apply:
    - `DOF`/`dofAt`: lens blur per beat.
    - `FOREGROUND`: near framing props.
    - Every visual reaction lands 0-3 frames before its word.
+   - A different kind of story means rewriting three files, not editing them: see "A new story".
 5. **World.**
    - `lights.ts`: LIGHTS plus the LOOK sky/river/cloud palette per light.
    - `shade.ts`: two-tone shading and `untone()`.
@@ -68,7 +73,9 @@ User rules that apply:
    - Event table → synthesized SFX plus an original score ducked under the voice.
    - Output: mix.wav (48 kHz, exact length), stems and cues.md.
    - Lock the picture's time constants before the sound is made. Any later timing change means re-running the sound.
+   - `node scripts/dump_timeline.mjs src/videos/<name>/story.ts audio/timeline.json` writes FPS, TOTAL, LINE, EV, SHOTS, XFADE and FLASH to JSON, so the sound script reads the picture's own numbers (`templates/guandu/guandu_audio.py` is built this way).
 9. **Look checks.** Run `node scripts/bridge-stills.mjs out/<name>/x_ 100,400 0.5`.
+   - `COMP=<Comp>` picks the short. `COMP=<Comp> scripts/sheet.sh <name> <frames>` tiles the stills into one contact sheet: make one with the first, middle and last frame of every shot and read it against the script line by line.
    - Set `BRIDGE_ENTRY=src/sandboxes/<n>/index.tsx` to render a sandbox copy.
    - Make side-by-sides against reference frames with `python scripts/sbs_sheet.py out.jpg --ours ... --ref ...`.
    - Send them to an Opus max verifier: 1-3 images, a ≤200-word verdict.
@@ -78,6 +85,31 @@ User rules that apply:
     - QA: `python scripts/short_qa.py final.mp4 out/<name>/qa shots.json` checks every frame for black, white, frozen and pop frames, plus loudness and sheets.
     - Fix anything it finds, then run a deep Opus audit.
 11. **Deliver.** SendUserFile the final mp4, update memory, write notes.
+
+## Project setup
+The skill ships source, not a project. To make one:
+1. Copy `templates/project/` to a new folder (package.json, tsconfig.json, remotion.config.ts, src/index.ts, src/Root.tsx, src/settle.tsx) and run `npm install`. The versions in package.json are the ones the two examples were rendered with (Remotion 4.0.548, three 0.180, React 19, R3F 9, postprocessing 6.39).
+2. Copy `templates/bridge/` to `src/videos/bridge/`, `templates/scripts/` to `scripts/`, and `templates/audio/` to `audio/`. Make an empty `public/`.
+3. The Kenney CC0 models (`public/bridge/kenney/*.glb`: trees, lanterns, stalls, cart) are not in the skill. The loader skips any that are missing, so the bridge renders without them, only barer. Download the kits from kenney.nl if the story needs them, or build props from boxes as the Guandu example does.
+4. Browser and GL backend come from the environment (`remotion.config.ts` and `bridge-stills.mjs` both read them): nothing set = Remotion's own browser with ANGLE. `CHROME=<path>` and `GL=swangle` for a machine without a GPU.
+5. `src/settle.tsx` must stay mounted inside the `<ThreeCanvas>` of every short (`<Settle/>` in Bridge.tsx). Remotion advances the R3F loop once per frame, and on the first frames after a canvas mounts the EffectComposer has no passes yet, so the frame comes out as empty sky or black. Settle advances again after a tick.
+
+## A new story: what stays and what is rewritten
+The look files carry over untouched. The story files do not: the bridge's town, soldiers and collapse are written straight into them. For Guandu about 1,100 lines were new. Plan for that instead of trying to bend the bridge.
+- **Keep as they are:** `ink.ts lensblur.ts grade.ts lights.ts shade.ts cardshade.ts paint.ts build.ts`, and `<Name>.tsx` (rename only).
+- **Rewrite `story.ts` first.** In this order: `SCRIPT` and line timing, then named places as constants (`CAO`, `YUAN`, `MOUND` ...), then `EV` (every story event as a time taken from a line), then `SHOTS`, then `CAMS`, `KICKS`, `DOF`. Places that are far apart in the story go 300 m apart on the x axis, so no camera ever sees two sets at once.
+- **Rewrite `world.ts` below the sky and light rig.** Build each set around its place constant from `boxGeo` + painted textures. Anything that moves (a falling tower, a throwing arm, a boat) is posed per frame from `EV`, as a pure function of time.
+- **Rewrite the bottom half of `cast.ts`.** Keep `Pool`, `Actor`, `Fx`, `viewOf`. Write the cast as `Outfit` objects, formations as arrays of offsets, and one `stage(id, t, cam)` case per shot that places every actor and effect for that shot.
+- **Extend `toon.ts`, never fork it.** New hats, hand props and effect cards are new cases next to the old ones (the Guandu file adds helmet, guan, headscarf, spear, flag, torch, bowl, flame, arrow, rock, letter).
+- Costumes and props must be right for the period. Look them up before drawing, as with the flags.
+- **Work shot by shot.** Get one shot right on a still (start, middle, end) before writing the next. Then a contact sheet of the whole short, then the render.
+- **What the skill cannot do yet.** There are two light presets, day and golden. A night scene has to be written as dusk or dawn, or a new preset has to be added to `lights.ts` and `grade.ts` and measured like the other two. There is no map, no labels and no captions, so a story that depends on who is where and which way they went (a campaign, a route) does not fit in this format: tell one turning point instead.
+
+## Rendering without a GPU
+Software GL (`GL=swangle`) takes about 2 s per 1080x1920 frame and renders one frame at a time per browser, so `--concurrency` does not help. A single render of 2,000 frames takes hours.
+- `GL=swangle CHROME=<chromium_headless_shell> scripts/render_parallel.sh <Comp> out/<name> 4 --crf 17` bundles once, renders four frame ranges in four processes and joins them: about 35 minutes for 67 s on 4 cores. `FRAMES=a-b` renders only a range.
+- Stills at 0.5 take 7-11 s each. Check everything on stills and sheets first: the full render is the expensive step.
+- Skip the 2K scale and deliver 1080x1920. Say so.
 
 ## Final look values (bridge after 4 verifier rounds; all in `templates/bridge/`)
 Start every new short from `templates/bridge/` (copy to `src/videos/<name>/`): the look lives in these values, the
@@ -141,6 +173,10 @@ lighting 5-6, ink 6, textures 5-6, characters 7, depth 6-7, composition 6-7 (fro
 5. Contracts between owners live in exported constants (e.g. `NOINK` layer from ink.ts, `dofAt`/`FOREGROUND` from story.ts, `LIGHTS`/`LOOK` from lights.ts). Changing a contract means telling every owner that reads it.
 
 ## Gotchas
+- An empty or sky-only frame right after a canvas mounts (the first frame of the video or of a still) means `<Settle/>` is missing from the canvas (see "Project setup").
+- Hills, trees and water are scattered by rule and will land on a set. Skip any scatter within ~300 m of a place constant, and keep water quads clear of camps.
+- Characters walk in straight lines between two points and will cross a trench, a wall or a river if those lie between. Check every walk on a still at its midpoint.
+- "Running away" must go away from the enemy on screen, which depends on where the camera stands. Check the direction on a still, not in the numbers.
 - Kenney nature-kit materials are teal: recolour them by material name in build.ts.
 - Cameras end up inside houses: the sight-line culler in build.ts/world.ts removes anything blocking any camera ray.
 - Ink in the same merged effect pass as DOF gets overwritten. Ink must be its own pass before the blur.
@@ -159,6 +195,7 @@ lighting 5-6, ink 6, textures 5-6, characters 7, depth 6-7, composition 6-7 (fro
 - Props or flotsam closer than ~2 m to a lens become huge cut-off blobs at the frame edge. When a camera moves, re-check
   every prop near its new position (the river cameras moved into the floating hats).
 - A foreground bush cut by the frame edge reads as a "green ball"; a foreground prop must be recognisable or gone.
+- Flags and banners lit by the scene light turn purple in the golden preset: give them an unlit material, like signs.
 - Flags: red + yellow star/diamond reads as Vietnam's. Use a period-correct flag (St George's cross for England 1831).
 - Painted signs lit by a side sun go grey-blue and unreadable: give the sign face an unlit material.
 - Golden rim light done as an offset outer copy turns every hat into a picture frame: inner rim only, head/torso only.
